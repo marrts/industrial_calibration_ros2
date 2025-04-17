@@ -14,7 +14,7 @@ from sensor_msgs.msg import Image
 from std_srvs.srv import Trigger
 from tf2_ros import TransformListener, Buffer
 import yaml
-
+from rclpy.executors import MultiThreadedExecutor
 
 def save_pose(pose: TransformStamped,
               filename: str) -> None:
@@ -84,7 +84,7 @@ class DataCollector(Node):
                 image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
             # Lookup the pose
-            pose = self.buffer.lookup_transform(self.base_frame, self.tool_frame, rclpy.time.Time.from_msg(img_msg.header.stamp), rclpy.duration.Duration(seconds=1))
+            pose = self.buffer.lookup_transform(self.base_frame, self.tool_frame, rclpy.time.Time()) # , rclpy.time.Time.from_msg(img_msg.header.stamp), rclpy.duration.Duration(seconds=1))
 
             # Add to the internal buffer
             self.images.append(image)
@@ -130,9 +130,10 @@ class DataCollector(Node):
 
             res.message = save_dir
             res.success = True
-        except Exception as ex:
+        except Exception as ex:       
             res.message = f"Failed to save data: '{ex}'"
             res.success = False
+            self.get_logger().error(res.message)
 
         return res
 
@@ -141,7 +142,11 @@ def main(args=None):
     rclpy.init(args=args)
     data_collector = DataCollector()
     data_collector.get_logger().info('Started data collection node...')
-    rclpy.spin(data_collector)
+    executor = MultiThreadedExecutor()
+    executor.add_node(data_collector)
+    executor.spin()
+    data_collector.destroy_node()
+    # rclpy.spin(data_collector)
     rclpy.shutdown()
 
 

@@ -7,6 +7,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile
 from sensor_msgs.msg import Image
 from std_srvs.srv import Trigger
+from rclpy.executors import MultiThreadedExecutor
 
 
 class ImageTrigger(Node):
@@ -56,8 +57,10 @@ class ImageTrigger(Node):
 
                 if diff_sec > self.sync_time:
                     raise RuntimeError(f'Last acquired image is {diff_sec - self.sync_time:0.4f} seconds too old')
+                
 
                 self.img_pub.publish(self.last_frame)
+                self.get_logger().info("Published image")
 
                 res.success = True
                 res.message = 'Successfully triggered publish'
@@ -72,7 +75,11 @@ def main(args=None):
     rclpy.init(args=args)
     image_trigger_node = ImageTrigger()
     image_trigger_node.get_logger().info('Started image trigger node...')
-    rclpy.spin(image_trigger_node)
+    executor = MultiThreadedExecutor()
+    executor.add_node(image_trigger_node)
+    executor.spin()
+    image_trigger_node.destroy_node()
+    #rclpy.spin(image_trigger_node)
     rclpy.shutdown()
 
 
