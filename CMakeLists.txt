@@ -56,7 +56,7 @@ install(TARGETS ${PROJECT_NAME}_target_detector ${PROJECT_NAME}_pnp_validation_n
 
 install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME}/)
 
-install(PROGRAMS scripts/data_collection_node.py scripts/3d_data_collection_node.py scripts/image_trigger.py
+install(PROGRAMS scripts/data_collection_node.py scripts/3d_data_collection_node.py scripts/data_trigger_3d.py scripts/image_trigger.py
         DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

@@ -6,11 +6,22 @@
   <arg name="config_file" default="$(find-pkg-share industrial_calibration_ros)/config/target_detector_config.yaml"/>
   <arg name="sync_time" default="1.0"/>
   <arg name="image_topic" default="/camera/color/image_raw"/>
+  <arg name="cloud_topic" default="/camera/color/points"/>
 
   <!-- Target detector node -->
   <node name="target_detector_node" pkg="industrial_calibration_ros" exec="industrial_calibration_ros_target_detector" output="screen">
     <param name="config_file" value="$(var config_file)"/>
     <remap from="image" to="$(var image_topic)"/>
+  </node>
+
+  <!-- Image trigger node-->
+  <node name="data_trigger" pkg="industrial_calibration_ros" exec="data_trigger_3d.py">
+    <param name="sync_time" value="$(var sync_time)"/>
+    <!-- <param name="use_synchronized" value="false"/> -->
+    <remap from="image" to="$(var image_topic)"/>
+    <remap from="image_out" to="image_detected_trigger"/>
+    <remap from="cloud" to="$(var cloud_topic)"/>
+    <remap from="cloud_out" to="cloud_detected_trigger"/>
   </node>
 
   <!-- Data collector -->
@@ -19,6 +30,7 @@
     <param name="tool_frame" value="$(var tool_frame)"/>
     <param name="save_path" value="$(var save_path)"/>
     <param name="sync_time" value="$(var sync_time)"/>
-    <remap from="image" to="image_detected"/>
+    <remap from="image" to="image_detected_trigger"/>
+    <remap from="cloud" to="cloud_detected_trigger"/>
   </node>
 </launch>

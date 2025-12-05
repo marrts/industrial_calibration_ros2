@@ -16,6 +16,7 @@ from sensor_msgs_py import point_cloud2 as pc2
 from std_srvs.srv import Trigger
 from tf2_ros import TransformListener, Buffer
 import yaml
+from rclpy.executors import MultiThreadedExecutor
 
 
 def save_pose(pose: TransformStamped,
@@ -48,12 +49,12 @@ class DataCollector(Node):
         self.declare_parameter('save_path', '/tmp')
         self.declare_parameter('base_frame', 'base_frame')
         self.declare_parameter('tool_frame', 'tool_frame')
-        self.declare_parameter('sync_time', 1.0)
+        self.declare_parameter('msg_sync_time', 0.1)
 
         self.parent_path = self.get_parameter('save_path').get_parameter_value().string_value
         self.base_frame = self.get_parameter('base_frame').get_parameter_value().string_value
         self.tool_frame = self.get_parameter('tool_frame').get_parameter_value().string_value
-        self.sync_time = self.get_parameter('sync_time').get_parameter_value().double_value
+        self.msg_sync_time = self.get_parameter('msg_sync_time').get_parameter_value().double_value
 
         self.img_subdir = 'images'
         self.pose_subdir = 'poses'
@@ -74,7 +75,7 @@ class DataCollector(Node):
         self.ts = ApproximateTimeSynchronizer(
             fs=[self.img_sub, self.pc_sub],
             queue_size=10,
-            slop=self.sync_time,
+            slop=self.msg_sync_time,
             allow_headerless=True)
         self.ts.registerCallback(self.sync_cb)
 
@@ -97,9 +98,17 @@ class DataCollector(Node):
                 image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
             # Convert PointCloud2 message to Open3D PointCloud
-            points = pc2.read_points(pc_msg, field_names=("x", "y", "z"), skip_nans=True)
+            # Use skip_nans=False to preserve ordering, then convert to proper numpy array
+            points_gen = pc2.read_points(pc_msg, field_names=("x", "y", "z"), skip_nans=False)
+            # Convert structured array to regular float array while preserving NaNs
+            points_structured = np.array(list(points_gen))
+            points_array = np.column_stack([
+                points_structured['x'].astype(np.float64),
+                points_structured['y'].astype(np.float64),
+                points_structured['z'].astype(np.float64)
+            ])
             point_cloud = o3d.geometry.PointCloud()
-            point_cloud.points = o3d.utility.Vector3dVector(list(points))
+            point_cloud.points = o3d.utility.Vector3dVector(points_array)
 
             # Save the data
             self.poses.append(pose)
@@ -148,7 +157,7 @@ class DataCollector(Node):
             with open(os.path.join(save_dir, 'cal_data.yaml'), 'w') as f:
                 yaml.dump({'data': cal_data}, f)
 
-            res.message = f"Saved data due to: \'{self.parent_path}\'"
+            res.message = save_dir
             res.success = True
         except Exception as ex:
             res.message = f"Failed to save data: '{ex}'"
@@ -161,7 +170,10 @@ def main(args=None):
     rclpy.init(args=args)
     node = DataCollector()
     node.get_logger().info('Started 3D data collection node...')
-    rclpy.spin(node)
+    executor = MultiThreadedExecutor()
+    executor.add_node(node)
+    executor.spin()
+    node.destroy_node()
     rclpy.shutdown()
 
 
