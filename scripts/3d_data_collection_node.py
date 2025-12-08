@@ -88,7 +88,7 @@ class DataCollector(Node):
         try:
             self.get_logger().info('Adding observation...')
             # Collect pose
-            pose = self.buffer.lookup_transform(self.base_frame, self.tool_frame, rclpy.time.Time.from_msg(img_msg.header.stamp))
+            pose = self.buffer.lookup_transform(self.base_frame, self.tool_frame, rclpy.time.Time())
 
             # Save most recent Image
             image = self.cvb.imgmsg_to_cv2(img_msg)
