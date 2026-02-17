@@ -10,7 +10,20 @@ find_package(yaml-cpp REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(boost_plugin_loader REQUIRED)
 find_package(cv_bridge REQUIRED)
+
+# Create glog target if it doesn't exist (needed for Ceres on Ubuntu 24.04)
+if(NOT TARGET glog::glog)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(GLOG REQUIRED libglog)
+  add_library(glog::glog UNKNOWN IMPORTED)
+  set_target_properties(glog::glog PROPERTIES
+    IMPORTED_LOCATION ${GLOG_LINK_LIBRARIES}
+    INTERFACE_INCLUDE_DIRECTORIES "${GLOG_INCLUDE_DIRS}"
+  )
+endif()
+
 find_package(industrial_calibration REQUIRED COMPONENTS core optimizations target_finders_opencv)
+
 
 # ######################################################################################################################
 # Build ##

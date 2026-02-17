@@ -97,9 +97,9 @@ class DataCollector(Node):
             if len(image.shape) != 3:
                 image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
-            # Convert PointCloud2 message to Open3D PointCloud
+            # Convert PointCloud2 message to Open3D PointCloud with RGB
             # Use skip_nans=False to preserve ordering, then convert to proper numpy array
-            points_gen = pc2.read_points(pc_msg, field_names=("x", "y", "z"), skip_nans=False)
+            points_gen = pc2.read_points(pc_msg, field_names=("x", "y", "z", "rgb"), skip_nans=False)
             # Convert structured array to regular float array while preserving NaNs
             points_structured = np.array(list(points_gen))
             points_array = np.column_stack([
@@ -107,8 +107,19 @@ class DataCollector(Node):
                 points_structured['y'].astype(np.float64),
                 points_structured['z'].astype(np.float64)
             ])
+            
+            # Extract RGB data
+            # The 'rgb' field is packed as a float, but contains RGB data as bytes
+            rgb_packed = points_structured['rgb'].view(np.uint32)
+            # Unpack RGB: the RGB values are packed in the lower 24 bits
+            r = ((rgb_packed >> 16) & 0xFF).astype(np.float64) / 255.0
+            g = ((rgb_packed >> 8) & 0xFF).astype(np.float64) / 255.0
+            b = (rgb_packed & 0xFF).astype(np.float64) / 255.0
+            colors_array = np.column_stack([r, g, b])
+            
             point_cloud = o3d.geometry.PointCloud()
             point_cloud.points = o3d.utility.Vector3dVector(points_array)
+            point_cloud.colors = o3d.utility.Vector3dVector(colors_array)
 
             # Save the data
             self.poses.append(pose)
