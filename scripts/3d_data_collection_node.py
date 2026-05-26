@@ -37,8 +37,10 @@ def save_pose(pose: TransformStamped,
         yaml.dump(transform_dict, yaml_file, default_flow_style=False)
 
 
-def save_point_cloud(point_cloud: o3d.geometry.PointCloud,
+def save_point_cloud(points: np.ndarray,
                      filename: str) -> None:
+    point_cloud = o3d.geometry.PointCloud()
+    point_cloud.points = o3d.utility.Vector3dVector(points)
     o3d.io.write_point_cloud(filename, point_cloud)
 
 
@@ -97,23 +99,16 @@ class DataCollector(Node):
             if len(image.shape) != 3:
                 image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
-            # Convert PointCloud2 message to Open3D PointCloud
-            # Use skip_nans=False to preserve ordering, then convert to proper numpy array
-            points_gen = pc2.read_points(pc_msg, field_names=("x", "y", "z"), skip_nans=False)
-            # Convert structured array to regular float array while preserving NaNs
-            points_structured = np.array(list(points_gen))
-            points_array = np.column_stack([
-                points_structured['x'].astype(np.float64),
-                points_structured['y'].astype(np.float64),
-                points_structured['z'].astype(np.float64)
-            ])
-            point_cloud = o3d.geometry.PointCloud()
-            point_cloud.points = o3d.utility.Vector3dVector(points_array)
+            # Avoid Python-level iteration over every point in the callback.
+            points_array = np.asarray(
+                pc2.read_points_numpy(pc_msg, field_names=['x', 'y', 'z'], skip_nans=False),
+                dtype=np.float64)
+            points_array = points_array.reshape(-1, 3)
 
             # Save the data
             self.poses.append(pose)
             self.images.append(image)
-            self.point_clouds.append(point_cloud)
+            self.point_clouds.append(points_array)
 
             self.get_logger().info('Observation added')
         except Exception as ex:
